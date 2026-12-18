@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer}.primary{border:0;width:100%;padding:15px;bor
 .status{text-align:center;color:var(--muted);font-size:13px;min-height:22px;margin-top:13px}
 .hidden{display:none!important}.chat-head{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
 .avatar{width:43px;height:43px;border-radius:50%;display:grid;place-items:center;background:#ffe1e9;font-size:22px}
-.chat-meta{flex:1}.chat-meta b{display:block}.chat-meta small{color:#16a36a}
+.chat-meta{flex:1;min-width:0}.chat-meta b{display:block}.chat-meta small{color:#16a36a}.chat-meta small.offline{color:#b7791f}
 .messages{height:min(55vh,520px);overflow:auto;padding:16px 2px;display:flex;flex-direction:column;gap:9px}
 .bubble{max-width:82%;padding:11px 14px;border-radius:17px;background:#f3f0f6;align-self:flex-start;overflow-wrap:anywhere;font-size:14px}
 .bubble.mine{background:#ffe2e9;align-self:flex-end}
@@ -32,119 +32,175 @@ button{font:inherit;cursor:pointer}.primary{border:0;width:100%;padding:15px;bor
 .send{border:0;background:var(--pink);color:white;border-radius:14px;padding:0 17px;font-weight:800}
 .note{font-size:11px;text-align:center;color:#9290a0;margin-top:auto;padding:20px 8px 0}
 .error{color:#b42345}.pill{display:inline-block;background:#fff0f4;color:#c42e59;border-radius:99px;padding:5px 10px;font-size:11px;font-weight:700;margin-bottom:13px}
+.chat-actions{display:flex;gap:8px}.danger{border-color:#f3c7d1;color:#b42345}
 </style>
 </head>
 <body>
 <main class="app">
 <header><div class="logo">♥</div><div><h1>Two Hearts</h1><small>Meet someone new</small></div></header>
-
 <section id="home" class="panel">
- <span class="pill">ANONYMOUS STRANGER CHAT</span>
- <h2>আজ কারও সঙ্গে পরিচিত হও ❤️</h2>
- <p>কোনো ইমেইল বা পাসওয়ার্ড নয়। একটি Guest session তৈরি করে চ্যাট শুরু করো।</p>
- <label class="field-label">তোমার Gender নির্বাচন করো</label>
- <div class="choices">
-  <button class="choice" data-gender="male"><span>👨</span>Male</button>
-  <button class="choice" data-gender="female"><span>👩</span>Female</button>
- </div>
- <button id="start" class="primary" disabled>Start Chat</button>
- <div id="homeStatus" class="status">প্রথমে Gender নির্বাচন করো</div>
+<span class="pill">ANONYMOUS STRANGER CHAT</span>
+<h2>আজ কারও সঙ্গে পরিচিত হও ❤️</h2>
+<p>কোনো ইমেইল বা পাসওয়ার্ড নয়। একটি Guest session তৈরি করে চ্যাট শুরু করো।</p>
+<label class="field-label">তোমার Gender নির্বাচন করো</label>
+<div class="choices">
+<button class="choice" data-gender="male"><span>👨</span>Male</button>
+<button class="choice" data-gender="female"><span>👩</span>Female</button>
+</div>
+<button id="start" class="primary" disabled>Start Chat</button>
+<div id="homeStatus" class="status">প্রথমে Gender নির্বাচন করো</div>
 </section>
-
 <section id="waiting" class="panel hidden" style="text-align:center">
- <div style="font-size:48px;margin:8px">💗</div><h2>কাউকে খোঁজা হচ্ছে...</h2>
- <p>একটু অপেক্ষা করো। Match পাওয়া গেলে Chat খুলবে।</p>
- <button id="cancel" class="secondary">Cancel</button>
- <div id="waitStatus" class="status"></div>
+<div style="font-size:48px;margin:8px">💗</div><h2>কাউকে খোঁজা হচ্ছে...</h2>
+<p>বিপরীত Gender-এর কাউকে পাওয়া গেলে Chat খুলবে।</p>
+<button id="cancel" class="secondary">Cancel</button>
+<div id="waitStatus" class="status">অনলাইনে কাউকে খোঁজা হচ্ছে...</div>
 </section>
-
 <section id="chat" class="panel hidden">
- <div class="chat-head"><div class="avatar">💬</div><div class="chat-meta"><b id="partner">Stranger</b><small>● Connected</small></div><button id="next" class="secondary">Next</button></div>
- <div id="messages" class="messages"></div>
- <form id="composer" class="composer"><input id="messageInput" maxlength="1000" placeholder="একটি মেসেজ লিখো..." autocomplete="off"><button class="send">Send</button></form>
- <div id="chatStatus" class="status"></div>
+<div class="chat-head">
+<div class="avatar">💬</div>
+<div class="chat-meta"><b id="partner">Stranger</b><small id="partnerStatus">● Connecting...</small></div>
+<div class="chat-actions"><button id="next" class="secondary">Next</button><button id="disconnect" class="secondary danger">End</button></div>
+</div>
+<div id="messages" class="messages"></div>
+<form id="composer" class="composer"><input id="messageInput" maxlength="1000" placeholder="একটি মেসেজ লিখো..." autocomplete="off"><button class="send">Send</button></form>
+<div id="chatStatus" class="status"></div>
 </section>
 <div class="note">Be respectful. Never share passwords, financial details, or personal information with strangers.</div>
 </main>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/*
-  SETUP:
-  1) Replace SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY below.
-  2) Enable Authentication > Sign In / Providers > Anonymous Sign-ins.
-  3) A secure server-side RPC named find_random_match is still required.
-     It must return: { match_id: "uuid", partner_name: "Guest" }.
-*/
+/* Keep the browser-safe Supabase publishable key here. Never use service_role/secret keys. */
 const SUPABASE_URL = "https://sjjhqrbwxninpdboxmjx.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AkK7Jglqxx-C-aJ5gG3jhQ_LB05a_w3";
-const configured = SUPABASE_URL.startsWith("https://") &&
-                   !SUPABASE_PUBLISHABLE_KEY.includes("PASTE_");
-const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
-
-let gender = null, user = null, activeMatch = null, channel = null, poller = null, lastSeen = "1970-01-01T00:00:00Z";
-const $ = id => document.getElementById(id);
-function status(id, msg, bad=false){ const el=$(id); el.textContent=msg; el.className="status"+(bad?" error":""); }
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let gender=null,user=null,activeMatch=null,chatChannel=null,matchChannel=null,waitTimer=null,waitBusy=false,leaving=false;
+const $=id=>document.getElementById(id);
+function status(id,msg,bad=false){const el=$(id);el.textContent=msg;el.className="status"+(bad?" error":"");}
 function show(id){["home","waiting","chat"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
 document.querySelectorAll(".choice").forEach(btn=>btn.addEventListener("click",()=>{
  gender=btn.dataset.gender;
  document.querySelectorAll(".choice").forEach(x=>x.classList.toggle("active",x===btn));
- $("start").disabled=false; status("homeStatus","প্রস্তুত! Start Chat চাপো।");
+ $("start").disabled=false;status("homeStatus","প্রস্তুত! Start Chat চাপো।");
 }));
 async function ensureGuest(){
- if(!db) throw new Error("প্রথমে HTML কোডে Supabase Project URL ও Publishable Key বসাও।");
  const {data:{session},error:sessionErr}=await db.auth.getSession();
- if(sessionErr) throw sessionErr;
- if(session?.user){user=session.user;}
- else{
-  const {data,error}=await db.auth.signInAnonymously();
-  if(error) throw error;
-  user=data.user;
- }
+ if(sessionErr)throw sessionErr;
+ if(session?.user)user=session.user;
+ else{const {data,error}=await db.auth.signInAnonymously();if(error)throw error;user=data.user;}
 }
-$("start").addEventListener("click", async()=>{
- if(!gender)return;
- $("start").disabled=true; status("homeStatus","Guest account তৈরি হচ্ছে...");
+async function callRpc(name,args={}){
+ const {data,error}=await db.rpc(name,args);
+ if(error)throw error;
+ return Array.isArray(data)?data[0]:data;
+}
+function clearWait(){if(waitTimer){clearInterval(waitTimer);waitTimer=null;}waitBusy=false;}
+async function startMatching(){
+ clearWait();leaving=false;
+ $("start").disabled=true;status("homeStatus","Guest session তৈরি হচ্ছে...");
  try{
   await ensureGuest();
   const {error}=await db.from("profiles").upsert({id:user.id,display_name:"Guest",gender},{onConflict:"id"});
-  if(error) throw error;
-  show("waiting"); status("waitStatus","Random match খোঁজা হচ্ছে...");
-  const {data,error:matchError}=await db.rpc("find_random_match");
-  if(matchError) throw new Error("Matching server এখনো সেটআপ হয়নি। Secure matchmaking function তৈরি করতে হবে।");
-  const result=Array.isArray(data)?data[0]:data;
-  if(!result?.match_id) throw new Error("এখন কোনো Match পাওয়া যায়নি। পরে আবার চেষ্টা করো।");
-  activeMatch=result.match_id; $("partner").textContent=result.partner_name||"Stranger";
-  show("chat"); await loadMessages(); subscribeMessages();
- }catch(e){show("home");status("homeStatus",e.message||"সমস্যা হয়েছে।",true);}
- finally{$("start").disabled=false;}
-});
+  if(error)throw error;
+  show("waiting");status("waitStatus","বিপরীত Gender-এর কাউকে খোঁজা হচ্ছে...");
+  const result=await callRpc("find_random_match");
+  if(result?.status==="matched"&&result.match_id){await openMatch(result.match_id);return;}
+  waitTimer=setInterval(checkWaitingMatch,1600);
+ }catch(e){show("home");status("homeStatus",friendlyError(e),true);$("start").disabled=false;}
+}
+async function checkWaitingMatch(){
+ if(waitBusy||!user||leaving)return;
+ waitBusy=true;
+ try{
+  const result=await callRpc("get_match_status");
+  if(result?.status==="matched"&&result.match_id){clearWait();await openMatch(result.match_id);}
+  else if(result?.status==="ended"){clearWait();show("home");status("homeStatus","অন্যজন চ্যাট ছেড়ে দিয়েছেন। আবার Start Chat চাপো।");$("start").disabled=false;}
+  else if(result?.status==="not_found"){clearWait();show("home");status("homeStatus","Matching session পাওয়া যায়নি। আবার চেষ্টা করো।",true);$("start").disabled=false;}
+ }catch(e){status("waitStatus",friendlyError(e),true);}
+ finally{waitBusy=false;}
+}
+async function openMatch(matchId){
+ activeMatch=matchId;show("chat");$("messages").innerHTML="";$("partner").textContent="Stranger";
+ $("partnerStatus").textContent="● Connecting...";$("partnerStatus").classList.remove("offline");
+ await loadMessages();subscribeChat();
+}
 async function loadMessages(){
  const {data,error}=await db.from("messages").select("id,sender_id,message,created_at").eq("match_id",activeMatch).order("created_at",{ascending:true}).limit(100);
- if(error) throw error;
- $("messages").innerHTML="";
- (data||[]).forEach(addBubble);
+ if(error)throw error;
+ $("messages").innerHTML="";(data||[]).forEach(addBubble);
 }
 function addBubble(m){
  const el=document.createElement("div");el.className="bubble"+(m.sender_id===user.id?" mine":"");
  el.textContent=m.message;$("messages").appendChild(el);$("messages").scrollTop=$("messages").scrollHeight;
 }
-function subscribeMessages(){
- if(channel) db.removeChannel(channel);
- channel=db.channel("match-"+activeMatch).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"match_id=eq."+activeMatch},payload=>addBubble(payload.new)).subscribe();
+function subscribeChat(){
+ if(chatChannel)db.removeChannel(chatChannel);
+ if(matchChannel)db.removeChannel(matchChannel);
+ chatChannel=db.channel("match-messages-"+activeMatch)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"match_id=eq."+activeMatch},payload=>addBubble(payload.new))
+  .on("presence",{event:"sync"},()=>updatePartnerPresence())
+  .subscribe(async state=>{
+   if(state==="SUBSCRIBED"){
+    await chatChannel.track({user_id:user.id,online_at:new Date().toISOString()});
+    updatePartnerPresence();
+   }
+  });
+ matchChannel=db.channel("match-status-"+activeMatch)
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"matches",filter:"id=eq."+activeMatch},payload=>{
+   if(payload.new.status==="ended"&&!leaving)handlePartnerLeft();
+  }).subscribe();
+}
+function updatePartnerPresence(){
+ if(!chatChannel)return;
+ const states=chatChannel.presenceState();
+ const ids=Object.values(states).flat().map(x=>x.user_id);
+ const online=ids.some(id=>id&&id!==user.id);
+ $("partnerStatus").textContent=online?"● Online":"● Offline";
+ $("partnerStatus").classList.toggle("offline",!online);
+}
+async function sendMessage(value){
+ const {error}=await db.from("messages").insert({match_id:activeMatch,sender_id:user.id,message:value});
+ if(error)throw error;
 }
 $("composer").addEventListener("submit",async e=>{
  e.preventDefault();const value=$("messageInput").value.trim();if(!value||!activeMatch)return;
  $("messageInput").value="";
- const {error}=await db.from("messages").insert({match_id:activeMatch,sender_id:user.id,message:value});
- if(error)status("chatStatus","মেসেজ পাঠানো যায়নি: "+error.message,true);else status("chatStatus","");
+ try{await sendMessage(value);status("chatStatus","");}
+ catch(err){status("chatStatus","মেসেজ পাঠানো যায়নি: "+friendlyError(err),true);}
 });
-async function leaveMatch(){
- if(channel){await db.removeChannel(channel);channel=null;}
- activeMatch=null;$("messages").innerHTML="";show("home");status("homeStatus","আবার Start Chat চাপো।");
+async function cleanupChannels(){
+ const channels=[chatChannel,matchChannel].filter(Boolean);
+ chatChannel=null;matchChannel=null;
+ await Promise.all(channels.map(ch=>db.removeChannel(ch)));
 }
-$("next").addEventListener("click",leaveMatch);
-$("cancel").addEventListener("click",leaveMatch);
+async function endCurrentMatch(){
+ if(leaving)return;leaving=true;clearWait();
+ try{if(activeMatch)await callRpc("leave_match");}
+ catch(e){console.warn("leave_match:",e.message);}
+ await cleanupChannels();activeMatch=null;$("messages").innerHTML="";
+}
+async function handlePartnerLeft(){
+ if(leaving)return;
+ await cleanupChannels();activeMatch=null;$("messages").innerHTML="";show("home");
+ status("homeStatus","অন্যজন চ্যাট Disconnect করেছেন। নতুন কাউকে পেতে Start Chat চাপো।");$("start").disabled=false;
+}
+$("start").addEventListener("click",()=>{if(gender)startMatching();});
+$("cancel").addEventListener("click",async()=>{
+ await endCurrentMatch();show("home");status("homeStatus","Matching বাতিল করা হয়েছে।");$("start").disabled=false;
+});
+$("disconnect").addEventListener("click",async()=>{
+ await endCurrentMatch();show("home");status("homeStatus","চ্যাট শেষ হয়েছে।");$("start").disabled=false;
+});
+$("next").addEventListener("click",async()=>{
+ await endCurrentMatch();show("home");status("homeStatus","নতুন Stranger খোঁজার জন্য Start Chat চাপো।");$("start").disabled=false;
+});
+function friendlyError(e){
+ const msg=e?.message||"অজানা সমস্যা হয়েছে।";
+ if(msg.includes("find_random_match")||msg.includes("function"))return "Supabase SQL setup এখনো সম্পন্ন হয়নি। README-এর SQL ধাপ অনুসরণ করো।";
+ if(msg.toLowerCase().includes("anonymous"))return "Supabase Authentication-এ Anonymous Sign-ins চালু করো।";
+ return msg;
+}
+window.addEventListener("beforeunload",()=>{if(activeMatch)callRpc("leave_match").catch(()=>{});});
 </script>
 </body>
 </html>
